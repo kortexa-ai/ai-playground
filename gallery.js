@@ -184,6 +184,7 @@
       if (this.kind === "storybook") this.makeStorybook();
       if (this.kind === "shortwave") this.makeShortwave();
       if (this.kind === "watershed") this.makeWatershed();
+      if (this.kind === "pendulum") this.makePendulum();
       this.draw(3.4);
     }
 
@@ -349,6 +350,7 @@
       if (this.kind === "sounding") this.drawSounding(time);
       if (this.kind === "shortwave") this.drawShortwave(time);
       if (this.kind === "watershed") this.drawWatershed(time);
+      if (this.kind === "pendulum") this.drawPendulum(time);
     }
 
     drawSounding(time) {
@@ -594,6 +596,174 @@
         speed: 0.06 + randomAt(index, 222) * 0.1,
         length: 8 + randomAt(index, 223) * 14,
       }));
+    }
+
+    makePendulum() {
+      this.pwWord = "remember";
+      this.pwPoints = [];
+      this.pwPhase = randomAt(2, 230) * TAU;
+      this.pwFloor = [];
+      this.pwGrains = [];
+      const count = clamp(Math.round(this.width / 46), 9, 16);
+      this.pwCount = count;
+      this.pwBob = Array.from({ length: count }, (_, index) => ({
+        t: count === 1 ? 0.5 : index / (count - 1),
+        phase: randomAt(index, 231) * TAU,
+      }));
+    }
+
+    rasterPendulumWord() {
+      const word = this.pwWord;
+      const off = document.createElement("canvas");
+      const fontSize = Math.min(this.height * 0.26, this.width / (word.length * 0.68));
+      off.width = Math.max(1, Math.round(this.width * 0.74));
+      off.height = Math.max(1, Math.round(fontSize * 1.4));
+      const offCtx = off.getContext("2d", { willReadFrequently: true });
+      offCtx.fillStyle = "#fff";
+      offCtx.font = "300 " + fontSize + "px 'Helvetica Neue', Inter, system-ui, sans-serif";
+      offCtx.textAlign = "center";
+      offCtx.textBaseline = "middle";
+      offCtx.fillText(word, off.width / 2, off.height / 2);
+      const pixels = offCtx.getImageData(0, 0, off.width, off.height).data;
+      const step = Math.max(3, Math.round(fontSize / 22));
+      const points = [];
+      for (let y = 0; y < off.height; y += step) {
+        for (let x = 0; x < off.width; x += step) {
+          if (pixels[(y * off.width + x) * 4 + 3] > 100) {
+            points.push({
+              x: (this.width - off.width) / 2 + x,
+              y: this.height * 0.5 - off.height / 2 + y,
+              done: false,
+            });
+          }
+        }
+      }
+      points.sort((a, b) => a.x - b.x + (a.y - b.y) * 0.15);
+      this.pwPoints = points;
+      this.pwIndex = 0;
+      this.pwBeat = 0;
+      this.pwReleaseAt = 0;
+      this.pwFloor = new Array(clamp(Math.round(this.width / 7), 24, 90)).fill(0);
+      this.pwGrains = [];
+    }
+
+    drawPendulum(time) {
+      const { context, width, height } = this;
+      if (!this.pwPoints.length) this.rasterPendulumWord();
+      context.fillStyle = "#0a0c12";
+      context.fillRect(0, 0, width, height);
+
+      const count = this.pwCount;
+      const pivotY = height * 0.14;
+      const spread = Math.min(width * 0.92, 620);
+      const gap = spread / Math.max(1, count - 1);
+      const startX = (width - spread) / 2;
+      const len = height * 0.46;
+      const beatPeriod = reducedMotion ? 0 : time * 0.55;
+      const beats = Math.floor(beatPeriod);
+
+      // Advance the picture: one point per beat from the middle bob.
+      if (beats > this.pwBeat) {
+        const added = Math.min(beats - this.pwBeat, this.pwPoints.length - this.pwIndex);
+        for (let i = 0; i < added; i++) this.pwPoints[this.pwIndex + i].done = true;
+        this.pwIndex += added;
+        this.pwBeat = beats;
+        if (this.pwIndex >= this.pwPoints.length) this.pwReleaseAt = time;
+      }
+
+      // Release the finished picture into falling grains.
+      if (this.pwReleaseAt && time - this.pwReleaseAt > 2.2) {
+        const stride = Math.max(1, Math.floor(this.pwPoints.length / 260));
+        for (let i = 0; i < this.pwPoints.length; i += stride) {
+          const p = this.pwPoints[i];
+          this.pwGrains.push({
+            x: p.x,
+            y: p.y,
+            vy: 20 + randomAt(i, 232) * 30,
+            size: 1 + randomAt(i, 233) * 1.4,
+            warm: randomAt(i, 234) < 0.2,
+          });
+        }
+        this.pwReleaseAt = 0;
+        this.pwWord = "remember";
+        this.rasterPendulumWord();
+      }
+
+      const floorY = height - 6;
+      const colW = width / this.pwFloor.length;
+      for (const g of this.pwGrains) {
+        g.vy += 160 * 0.016;
+        g.y += g.vy * 0.016;
+        const col = clamp(Math.floor(g.x / colW), 0, this.pwFloor.length - 1);
+        const restY = floorY - this.pwFloor[col];
+        if (g.y >= restY) {
+          this.pwFloor[col] = Math.min(height * 0.2, this.pwFloor[col] + g.size * 0.5);
+          g.dead = true;
+        }
+      }
+      this.pwGrains = this.pwGrains.filter((g) => !g.dead);
+
+      // Piles.
+      context.beginPath();
+      context.moveTo(0, height);
+      for (let c = 0; c < this.pwFloor.length; c++) {
+        context.lineTo(c * colW + colW / 2, floorY - this.pwFloor[c]);
+        context.lineTo((c + 1) * colW, floorY - this.pwFloor[c]);
+      }
+      context.lineTo(width, height);
+      context.closePath();
+      context.fillStyle = "rgba(122, 132, 158, 0.14)";
+      context.fill();
+
+      // Grains.
+      for (const g of this.pwGrains) {
+        context.fillStyle = g.warm
+          ? "rgba(226, 180, 126, 0.7)"
+          : "rgba(159, 216, 203, 0.55)";
+        context.fillRect(g.x, g.y, g.size, g.size);
+      }
+
+      // The word: faint constellation for what is left, warm ink for what
+      // the wave has drawn.
+      for (let i = 0; i < this.pwPoints.length; i++) {
+        const p = this.pwPoints[i];
+        if (p.done) {
+          context.fillStyle = "rgba(226, 180, 126, 0.85)";
+          context.fillRect(p.x - 1, p.y - 1, 2.2, 2.2);
+        } else {
+          context.fillStyle = "rgba(140, 150, 175, 0.06)";
+          context.fillRect(p.x, p.y, 1.3, 1.3);
+        }
+      }
+
+      // Rig and bobs.
+      context.strokeStyle = "rgba(150, 158, 178, 0.3)";
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.moveTo(startX - 18, pivotY);
+      context.lineTo(startX + spread + 18, pivotY);
+      context.stroke();
+      const midIndex = Math.floor(count / 2);
+      for (let i = 0; i < count; i++) {
+        const bob = this.pwBob[i];
+        const drift = 1 + this.pwPhase * 0 + bob.t * 0.06;
+        const angle =
+          (reducedMotion ? 0.12 : 0.34) *
+          Math.sin(Math.PI * (17 + i * 0.9) * beatPeriod * drift + bob.phase * 0.02);
+        const px = startX + gap * i;
+        const bx = px + Math.sin(angle) * len;
+        const by = pivotY + Math.cos(angle) * len;
+        context.strokeStyle = "rgba(150, 158, 178, 0.2)";
+        context.lineWidth = 1;
+        context.beginPath();
+        context.moveTo(px, pivotY);
+        context.lineTo(bx, by);
+        context.stroke();
+        context.fillStyle = i === midIndex ? "#e2b47e" : "rgba(200, 206, 220, 0.85)";
+        context.beginPath();
+        context.arc(bx, by, i === midIndex ? 3.4 : 2.6, 0, TAU);
+        context.fill();
+      }
     }
 
     drawWatershed(time) {

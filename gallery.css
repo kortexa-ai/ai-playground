@@ -320,6 +320,10 @@ button {
   background: #0a0f0e;
 }
 
+.pendulum-card .work-visual {
+  background: #0a0c12;
+}
+
 .feature-card {
   grid-column: 1 / -1;
   display: grid;

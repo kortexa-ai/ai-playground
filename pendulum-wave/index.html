@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pendulum Wave — the page remembers in pictures</title>
+    <meta
+      name="description"
+      content="Sixteen pendulums, one shared beat. Each swing is a pixel; the wave draws pictures from memory, then forgets them to the floor."
+    />
+    <meta name="theme-color" content="#0a0c12" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c12'/%3E%3Cpath d='M16 4v14' stroke='%238d95aa' stroke-width='1.4'/%3E%3Ccircle cx='16' cy='21' r='3.4' fill='%23e2b47e'/%3E%3Cpath d='M5 27c4-3 7 2 11-1s7 2 11-1' fill='none' stroke='%239fd8cb' stroke-width='1.6' stroke-linecap='round' opacity='0.7'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas
+      id="stage"
+      tabindex="0"
+      role="img"
+      aria-label="Sixteen pendulums swing on one shared beat. Their bobs trace pictures of remembered words in light, then let the pictures fall to the floor."
+    ></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <p class="eyebrow">AI PLAYGROUND · BROWSER WORK 16</p>
+      <h1>Pendulum Wave</h1>
+      <p class="tagline">the page remembers in pictures</p>
+    </header>
+
+    <section class="console" aria-label="Wave controls">
+      <div class="console-left">
+        <div class="controls">
+          <label class="dial" for="tempo">
+            <span class="dial-name">tempo</span>
+            <input
+              id="tempo"
+              type="range"
+              min="4"
+              max="14"
+              step="1"
+              value="9"
+              title="how many swings one beat takes"
+            />
+            <output id="tempo-out">9</output>
+          </label>
+          <label class="dial" for="drift">
+            <span class="dial-name">drift</span>
+            <input
+              id="drift"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="25"
+              title="how quickly the pendulums lose their shared beat"
+            />
+            <output id="drift-out">25</output>
+          </label>
+          <label class="dial" for="fade">
+            <span class="dial-name">fade</span>
+            <input
+              id="fade"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="40"
+              title="how long the drawn pictures stay lit"
+            />
+            <output id="fade-out">40</output>
+          </label>
+        </div>
+        <div class="buttons">
+          <button id="spell" title="draw the next remembered word — space">
+            <span class="dot" aria-hidden="true"></span>spell
+          </button>
+          <button
+            id="auto"
+            aria-pressed="true"
+            title="let the wave choose the words itself — a"
+          >
+            <span class="dot" aria-hidden="true"></span>auto
+          </button>
+          <button id="forget" title="let every picture go — f">
+            <span class="dot" aria-hidden="true"></span>forget
+          </button>
+        </div>
+        <p class="hint">
+          <kbd>space</kbd> spell · <kbd>a</kbd> auto · <kbd>f</kbd> forget —
+          the machine draws what it remembers; the rest is gravity.
+        </p>
+      </div>
+      <div class="console-right">
+        <div class="readout">
+          <div>remembered <b id="stat-memory">0</b></div>
+          <div>drawn <b id="stat-drawn">0</b></div>
+          <div>released <b id="stat-released">0</b></div>
+          <div>beat <b id="stat-beat">0</b></div>
+        </div>
+        <div class="section">
+          <p class="section-title">next in the queue</p>
+          <p class="queue" id="queue">—</p>
+        </div>
+      </div>
+    </section>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
